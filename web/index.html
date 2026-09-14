@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AgriWater-SDSS — Khanewal District</title>
+<meta name="description" content="Interactive spatial decision support system for agricultural water-stress and resilience planning in Khanewal District, Punjab, Pakistan." />
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<div id="app">
+
+  <header id="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <h1>AgriWater-SDSS</h1>
+        <p>Agricultural water-stress &amp; resilience planning</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="place">Khanewal District, Punjab, Pakistan</span>
+      <span class="year-tag">2024 analysis</span>
+    </div>
+  </header>
+
+  <div id="main">
+
+    <aside id="sidebar">
+
+      <div class="panel-scroll">
+
+        <section class="control-group">
+          <h2>Decision criteria</h2>
+          <p class="hint">Show one criterion at a time. 0 = low concern, 1 = high concern.</p>
+          <div class="radio-list" id="criteria-list">
+            <label class="radio-row"><input type="radio" name="layer" value="c1"><span class="row-label">C1 — AETI Pressure</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="c2"><span class="row-label">C2 — WP Concern</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="c3"><span class="row-label">C3 — Vegetation Deficit</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="c4"><span class="row-label">C4 — Rainfall Deficit</span></label>
+          </div>
+        </section>
+
+        <section class="control-group">
+          <h2>Analytical scenarios</h2>
+          <p class="hint">Pre-set weighting perspectives, not stakeholder-derived weights.</p>
+          <div class="radio-list" id="scenario-list">
+            <label class="radio-row"><input type="radio" name="layer" value="priority_balanced"><span class="row-label">Balanced</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="priority_waterpressure"><span class="row-label">Water Pressure</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="priority_productivity"><span class="row-label">Productivity</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="priority_resilience"><span class="row-label">Resilience</span></label>
+          </div>
+          <div class="weight-readout" id="scenario-weights"></div>
+        </section>
+
+        <section class="control-group">
+          <h2>Custom weights</h2>
+          <p class="hint">Combine the four criteria on your own terms.</p>
+
+          <div class="slider-row" data-crit="C1">
+            <div class="slider-label"><span>AETI Pressure</span><output id="w-C1-val">25%</output></div>
+            <input type="range" min="0" max="100" value="25" step="1" id="w-C1" class="slider">
+          </div>
+          <div class="slider-row" data-crit="C2">
+            <div class="slider-label"><span>WP Concern</span><output id="w-C2-val">25%</output></div>
+            <input type="range" min="0" max="100" value="25" step="1" id="w-C2" class="slider">
+          </div>
+          <div class="slider-row" data-crit="C3">
+            <div class="slider-label"><span>Vegetation Deficit</span><output id="w-C3-val">25%</output></div>
+            <input type="range" min="0" max="100" value="25" step="1" id="w-C3" class="slider">
+          </div>
+          <div class="slider-row" data-crit="C4">
+            <div class="slider-label"><span>Rainfall Deficit</span><output id="w-C4-val">25%</output></div>
+            <input type="range" min="0" max="100" value="25" step="1" id="w-C4" class="slider">
+          </div>
+
+          <div class="weight-total" id="weight-total">Total: 100%</div>
+          <button id="apply-weights" class="btn-primary">Apply weights &amp; view</button>
+        </section>
+
+        <section class="control-group">
+          <h2>Robustness &amp; sensitivity</h2>
+          <p class="hint">Derived from all four scenario scores together.</p>
+          <div class="radio-list" id="robustness-list">
+            <label class="radio-row"><input type="radio" name="layer" value="robustness_count"><span class="row-label">Robustness count (0–4)</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="robust_high"><span class="row-label">Robust high-priority (≥3)</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="scenario_sd"><span class="row-label">Scenario score SD</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="scenario_range"><span class="row-label">Scenario score range</span></label>
+          </div>
+        </section>
+
+      </div>
+
+      <nav id="foot-tabs">
+        <button class="tab-btn" data-panel="data">Data</button>
+        <button class="tab-btn" data-panel="methodology">Methodology</button>
+        <button class="tab-btn" data-panel="about">About</button>
+      </nav>
+
+    </aside>
+
+    <main id="map-wrap">
+      <div id="map"></div>
+
+      <div id="legend" class="floating-card">
+        <div class="legend-title" id="legend-title">Select a layer</div>
+        <div class="legend-bar" id="legend-bar"></div>
+        <div class="legend-scale" id="legend-scale"></div>
+      </div>
+
+      <div id="infopanel" class="floating-card hidden">
+        <div class="infopanel-head">
+          <span>Location information</span>
+          <button id="info-close" aria-label="Close">&times;</button>
+        </div>
+        <div id="infopanel-body"></div>
+      </div>
+
+    </main>
+
+  </div>
+
+</div>
+
+<div id="overlay-panel" class="overlay hidden">
+  <div class="overlay-card">
+    <button id="overlay-close" class="overlay-close" aria-label="Close">&times;</button>
+    <div id="overlay-body"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
