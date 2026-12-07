@@ -4,7 +4,7 @@
 
 For the Khanewal District, Punjab, Pakistan case study, explore how water consumption, water productivity, vegetation condition, and rainfall deficit shape the 2024 priority map. Compare four weighting scenarios or adjust the weights to see where priorities change.
 
-[Methodology](docs/methodology.md) · [Data sources](docs/data_sources.md) · [Run locally](#running-locally)
+[Live demo](https://terrawater-atlas.crisp-emu-7308.chatgpt.site) · [Methodology](docs/methodology.md) · [Data sources](docs/data_sources.md) · [Run locally](#running-locally)
 
 ![TerraWater Atlas dashboard showing the 2024 Balanced priority scenario for Khanewal District](docs/screenshots/dashboard.jpg)
 
@@ -72,6 +72,12 @@ Explore the four indicators, compare scenarios, and inspect the values behind ea
 - View robustness count (0–4) and the robust high-priority mask
 - View scenario score standard deviation / range as a sensitivity layer
 - Inspect criterion and scenario values at a selected location, with missing values identified per layer
+
+## Walk through a priority decision
+
+1. Open **Balanced** and inspect the map near **30.43192° N, 71.64002° E** in western Khanewal. This cell scores **0.64** under Balanced weights. Its strongest normalized signals are vegetation deficit (**0.90**) and water productivity concern (**0.87**).
+2. Switch to **Robust high-priority**. The cell meets the published cutoffs in **three of four presets**. It clears the Balanced, Productivity, and Resilience cutoffs. Its Water Pressure score is **0.60**, below that preset's **0.66** cutoff.
+3. Set custom weights to **45% AETI, 25% productivity, 15% vegetation, and 15% rainfall**. Apply the weights to see the custom score of **0.60** at the selected cell. Preset agreement continues to describe the four published scenarios.
 
 ## Architecture
 

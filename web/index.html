@@ -41,7 +41,7 @@
           <p class="hint">Show one criterion at a time. 0 = low concern, 1 = high concern.</p>
           <div class="radio-list" id="criteria-list">
             <label class="radio-row"><input type="radio" name="layer" value="c1"><span class="row-label">C1 — AETI Pressure</span></label>
-            <label class="radio-row"><input type="radio" name="layer" value="c2"><span class="row-label">C2 — WP Concern</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="c2"><span class="row-label">C2 — Water productivity concern</span></label>
             <label class="radio-row"><input type="radio" name="layer" value="c3"><span class="row-label">C3 — Vegetation Deficit</span></label>
             <label class="radio-row"><input type="radio" name="layer" value="c4"><span class="row-label">C4 — Rainfall Deficit</span></label>
           </div>
@@ -68,7 +68,7 @@
             <input type="range" min="0" max="100" value="25" step="1" id="w-C1" class="slider">
           </div>
           <div class="slider-row" data-crit="C2">
-            <div class="slider-label"><label for="w-C2">WP Concern</label><output id="w-C2-val" for="w-C2">25%</output></div>
+            <div class="slider-label"><label for="w-C2">Water productivity concern</label><output id="w-C2-val" for="w-C2">25%</output></div>
             <input type="range" min="0" max="100" value="25" step="1" id="w-C2" class="slider">
           </div>
           <div class="slider-row" data-crit="C3">
@@ -85,13 +85,13 @@
         </section>
 
         <section class="control-group">
-          <h2>Robustness &amp; sensitivity</h2>
-          <p class="hint">Derived from all four scenario scores together.</p>
+          <h2>Agreement across preset scenarios</h2>
+          <p class="hint">These layers use the four presets. Custom weights update the custom priority map.</p>
           <div class="radio-list" id="robustness-list">
             <label class="radio-row"><input type="radio" name="layer" value="robustness_count"><span class="row-label">Robustness count (0–4)</span></label>
             <label class="radio-row"><input type="radio" name="layer" value="robust_high"><span class="row-label">Robust high-priority (≥3)</span></label>
-            <label class="radio-row"><input type="radio" name="layer" value="scenario_sd"><span class="row-label">Scenario score SD</span></label>
-            <label class="radio-row"><input type="radio" name="layer" value="scenario_range"><span class="row-label">Scenario score range</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="scenario_sd"><span class="row-label">Score variation (SD)</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="scenario_range"><span class="row-label">Score spread (range)</span></label>
           </div>
         </section>
 
@@ -112,6 +112,7 @@
         <div class="legend-title" id="legend-title">Select a layer</div>
         <div class="legend-bar" id="legend-bar"></div>
         <div class="legend-scale" id="legend-scale"></div>
+        <p id="legend-result" class="legend-result" hidden><strong>608.49 km² · 17.89%</strong><br>High priority in at least 3 of 4 presets. Percentage is by common valid area.</p>
         <p id="legend-source" class="legend-source" hidden></p>
       </div>
 

@@ -76,6 +76,10 @@ with sync_playwright() as pw:
     for control in page.locator('input[name=layer]').all():
         control.check()
     print("All built-in layer selectors exercised")
+    page.locator('input[value="robust_high"]').check()
+    assert "608.49 km² · 17.89%" in page.locator("#legend-result").inner_text()
+    page.locator('input[value="priority_balanced"]').check()
+    assert page.locator("#legend-result").is_hidden()
     assert page.title().startswith("TerraWater Atlas")
     assert page.locator(".leaflet-control-scale").is_visible()
     page.set_viewport_size({"width": 390, "height": 844})

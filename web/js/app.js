@@ -12,7 +12,7 @@ const CRITERIA = ["C1", "C2", "C3", "C4"];
 const CRIT_FILE = { C1: "c1", C2: "c2", C3: "c3", C4: "c4" };
 const CRIT_LABEL = {
   C1: "AETI Pressure",
-  C2: "WP Concern",
+  C2: "Water productivity concern",
   C3: "Vegetation Deficit",
   C4: "Rainfall Deficit",
 };
@@ -226,7 +226,7 @@ function binaryColor(v) {
 
 const LAYER_DEFS = {
   c1: { kind: "continuous", label: "C1 — AETI Pressure", key: "C1" },
-  c2: { kind: "continuous", label: "C2 — WP Concern", key: "C2" },
+  c2: { kind: "continuous", label: "C2 — Water productivity concern", key: "C2" },
   c3: { kind: "continuous", label: "C3 — Vegetation Deficit", key: "C3" },
   c4: { kind: "continuous", label: "C4 — Rainfall Deficit", key: "C4" },
   priority_balanced: { kind: "continuous", label: "Priority — Balanced", key: "Balanced" },
@@ -236,8 +236,8 @@ const LAYER_DEFS = {
   custom_priority: { kind: "continuous", label: "Priority — Custom weights", key: "custom_priority" },
   robustness_count: { kind: "robustness", label: "Robustness count (0–4)", key: "robustness_count" },
   robust_high: { kind: "binary", label: "Robust high-priority (≥3 of 4)", key: "robust_high" },
-  scenario_sd: { kind: "continuous", label: "Scenario score — standard deviation", key: "scenario_sd", rescale: true },
-  scenario_range: { kind: "continuous", label: "Scenario score — range", key: "scenario_range", rescale: true },
+  scenario_sd: { kind: "continuous", label: "Score variation across presets (SD)", key: "scenario_sd", rescale: true },
+  scenario_range: { kind: "continuous", label: "Score spread across presets (range)", key: "scenario_range", rescale: true },
 };
 
 function mercatorSourceRows(displayHeight) {
@@ -331,6 +331,7 @@ function updateLegend(layerId, rescaleMax) {
   const barEl = document.getElementById("legend-bar");
   const scaleEl = document.getElementById("legend-scale");
   titleEl.textContent = def.label;
+  document.getElementById("legend-result").hidden = layerId !== "robust_high";
   const sourceEl = document.getElementById("legend-source");
   const includesRainfall = layerId === "c4" || !["c1", "c2", "c3"].includes(layerId);
   sourceEl.hidden = !includesRainfall;
@@ -487,7 +488,7 @@ const OVERLAY_CONTENT = {
     <table>
       <tr><th>Criterion</th><th>Source</th><th>Period</th></tr>
       <tr><td>C1 — AETI Pressure</td><td>FAO WaPOR v3, Level-2 AETI</td><td>2024</td></tr>
-      <tr><td>C2 — WP Concern</td><td>FAO WaPOR v3, Level-2 NPP + AETI</td><td>2024</td></tr>
+      <tr><td>C2 — Water productivity concern</td><td>FAO WaPOR v3, Level-2 NPP + AETI</td><td>2024</td></tr>
       <tr><td>C3 — Vegetation Deficit</td><td>Sentinel-2 SR Harmonized (NDVI)</td><td>2024 vs. 2019–2023 baseline</td></tr>
       <tr><td>C4 — Rainfall Deficit</td><td>CHIRPS v3 Pentad</td><td>2024 vs. 1991–2020 climatology</td></tr>
     </table>
