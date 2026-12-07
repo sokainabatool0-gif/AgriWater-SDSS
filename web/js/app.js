@@ -1,4 +1,4 @@
-/* AgriWater-SDSS — client-side raster engine
+/* Khanewal Water Atlas — client-side raster engine
  * All criterion and scenario values are decoded directly from the exported
  * GeoTIFF-derived PNG rasters in /data. Nothing displayed here is simulated —
  * Scenario_Mean / SD / Range / Robustness_Count are recomputed in-browser from
@@ -509,8 +509,8 @@ const OVERLAY_CONTENT = {
     <p>Moving the sliders recombines the same four real criterion rasters (<code>w1·C1 + w2·C2 + w3·C3 + w4·C4</code>) with weights you choose, enforced to sum to 100%. No criterion values are altered — only how they're combined.</p>
   `,
   about: `
-    <h3>About AgriWater-SDSS</h3>
-    <p>A spatial decision support system for agricultural water-stress and resilience planning in Khanewal District, Punjab, Pakistan, built from Earth-observation-derived water consumption, water productivity, vegetation condition and climatic water deficit.</p>
+    <h3>About Khanewal Water Atlas</h3>
+    <p>Explore 2024 agricultural water priorities in Khanewal District, Punjab, Pakistan. The atlas brings together satellite-derived indicators of water consumption, water productivity, vegetation condition, and rainfall deficit.</p>
     <h4>Research question</h4>
     <p>How can these four indicators be integrated within an interactive spatial decision-support system to identify robust agricultural water-management priorities — and how sensitive are those priorities to alternative decision-maker preferences and criterion weights?</p>
     <h4>Headline results</h4>
@@ -539,6 +539,8 @@ function initMap() {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     maxZoom: 19,
   }).addTo(map);
+
+  L.control.scale({ imperial: false, position: "bottomright" }).addTo(map);
 
   map.on("click", (e) => showInfoAt(e.latlng.lat, e.latlng.lng));
 }

@@ -1,10 +1,12 @@
-# AgriWater-SDSS
+# Khanewal Water Atlas
 
-AgriWater-SDSS is an interactive Web GIS for agricultural water-management planning in Khanewal District, Punjab, Pakistan. It combines four Earth observation indicators to map 2024 priorities and show how those priorities change across weighting scenarios.
+**An interactive atlas of agricultural water priorities in Khanewal District, Punjab, Pakistan.**
+
+Explore how water consumption, water productivity, vegetation condition, and rainfall deficit shape the 2024 priority map. Compare four weighting scenarios or adjust the weights to see where priorities change.
 
 [Methodology](docs/methodology.md) · [Data sources](docs/data_sources.md) · [Run locally](#running-locally)
 
-![AgriWater-SDSS dashboard showing the 2024 Balanced priority scenario for Khanewal District](docs/screenshots/dashboard.jpg)
+![Khanewal Water Atlas dashboard showing the 2024 Balanced priority scenario for Khanewal District](docs/screenshots/dashboard.jpg)
 
 ## Research question
 
@@ -36,7 +38,7 @@ Robustness Analysis (agreement across scenarios)
 Interactive SDSS
 ```
 
-## The four decision criteria
+## Earth observation indicators
 
 | | Criterion | Source | Meaning |
 |---|---|---|---|
@@ -60,7 +62,7 @@ These estimates sum full raster cells on the WGS84 ellipsoid. See the [methodolo
 
 The mean per-cell standard deviation across scenario scores is approximately 0.043. The sensitivity layers show where scores vary more across the four presets.
 
-## The application
+## Explore the atlas
 
 Explore the four indicators, compare scenarios, and inspect the values behind each map:
 
