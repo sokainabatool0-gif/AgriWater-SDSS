@@ -1,10 +1,9 @@
-/* AgriWater-SDSS — client-side raster engine
+/* TerraWater Atlas — client-side raster engine
  * All criterion and scenario values are decoded directly from the exported
  * GeoTIFF-derived PNG rasters in /data. Nothing displayed here is simulated —
  * Scenario_Mean / SD / Range / Robustness_Count are recomputed in-browser from
  * the four real scenario priority rasters plus the documented 80th-percentile
- * thresholds, which is mathematically identical to the original GEE outputs
- * (verified bit-for-bit during data preparation).
+ * thresholds. Quantization can affect classifications close to a cutoff.
  */
 
 const DATA_DIR = "data";
@@ -13,7 +12,7 @@ const CRITERIA = ["C1", "C2", "C3", "C4"];
 const CRIT_FILE = { C1: "c1", C2: "c2", C3: "c3", C4: "c4" };
 const CRIT_LABEL = {
   C1: "AETI Pressure",
-  C2: "WP Concern",
+  C2: "Water productivity concern",
   C3: "Vegetation Deficit",
   C4: "Rainfall Deficit",
 };
@@ -42,7 +41,8 @@ const bandValid = {};    // key -> Uint8Array (1/0)
 
 let map, currentOverlay = null;
 let activeLayerKey = null;
-let customWeights = { C1: 0.25, C2: 0.25, C3: 0.25, C4: 0.25 };
+let commonCriterionMask = null;
+let inspectedLocation = null;
 let customArray = null;  // recomputed on Apply
 
 /* ---------------- PNG -> typed array ---------------- */
@@ -80,9 +80,19 @@ function loadPNGBand(url) {
 
 async function loadAllData() {
   const metaResp = await fetch(`${DATA_DIR}/metadata.json`);
+  if (!metaResp.ok) throw new Error(`Metadata request failed (${metaResp.status})`);
   META = await metaResp.json();
   WIDTH = META.width;
   HEIGHT = META.height;
+  const { south, west, north, east } = META.bounds;
+  const step = META.pixelSizeDeg;
+  if (!Number.isSafeInteger(WIDTH) || WIDTH <= 0 ||
+      !Number.isSafeInteger(HEIGHT) || HEIGHT <= 0 ||
+      ![south, west, north, east, step].every(Number.isFinite) || step <= 0 ||
+      Math.abs(east - west - WIDTH * step) > step * 1e-6 ||
+      Math.abs(north - south - HEIGHT * step) > step * 1e-6) {
+    throw new Error("Invalid raster grid metadata");
+  }
   THRESHOLDS = META.thresholds;
   BOUNDS = [
     [META.bounds.south, META.bounds.west],
@@ -93,6 +103,9 @@ async function loadAllData() {
   for (const c of CRITERIA) {
     jobs.push(
       loadPNGBand(`${DATA_DIR}/${CRIT_FILE[c]}.png`).then((r) => {
+        if (r.width !== WIDTH || r.height !== HEIGHT) {
+          throw new Error(`Unexpected raster dimensions for ${c}`);
+        }
         bandValues[c] = r.values;
         bandValid[c] = r.valid;
       })
@@ -101,6 +114,9 @@ async function loadAllData() {
   for (const s of SCENARIOS) {
     jobs.push(
       loadPNGBand(`${DATA_DIR}/${SCEN_FILE[s]}.png`).then((r) => {
+        if (r.width !== WIDTH || r.height !== HEIGHT) {
+          throw new Error(`Unexpected raster dimensions for ${s}`);
+        }
         bandValues[s] = r.values;
         bandValid[s] = r.valid;
       })
@@ -109,8 +125,9 @@ async function loadAllData() {
   await Promise.all(jobs);
 
   // Derived: robustness count, mean, SD, range — computed from the four
-  // real scenario rasters, exactly as in the original GEE analysis.
+  // quantized scenario rasters available in this release.
   const n = WIDTH * HEIGHT;
+  commonCriterionMask = new Uint8Array(n);
   const robustCount = new Float32Array(n);
   const scenMean = new Float32Array(n);
   const scenSD = new Float32Array(n);
@@ -118,6 +135,7 @@ async function loadAllData() {
   const validAll = new Uint8Array(n);
 
   for (let i = 0; i < n; i++) {
+    commonCriterionMask[i] = CRITERIA.every((c) => bandValid[c][i]) ? 1 : 0;
     let ok = true;
     for (const s of SCENARIOS) if (!bandValid[s][i]) { ok = false; break; }
     if (!ok) { robustCount[i] = NaN; scenMean[i] = NaN; scenSD[i] = NaN; scenRange[i] = NaN; continue; }
@@ -208,7 +226,7 @@ function binaryColor(v) {
 
 const LAYER_DEFS = {
   c1: { kind: "continuous", label: "C1 — AETI Pressure", key: "C1" },
-  c2: { kind: "continuous", label: "C2 — WP Concern", key: "C2" },
+  c2: { kind: "continuous", label: "C2 — Water productivity concern", key: "C2" },
   c3: { kind: "continuous", label: "C3 — Vegetation Deficit", key: "C3" },
   c4: { kind: "continuous", label: "C4 — Rainfall Deficit", key: "C4" },
   priority_balanced: { kind: "continuous", label: "Priority — Balanced", key: "Balanced" },
@@ -218,9 +236,20 @@ const LAYER_DEFS = {
   custom_priority: { kind: "continuous", label: "Priority — Custom weights", key: "custom_priority" },
   robustness_count: { kind: "robustness", label: "Robustness count (0–4)", key: "robustness_count" },
   robust_high: { kind: "binary", label: "Robust high-priority (≥3 of 4)", key: "robust_high" },
-  scenario_sd: { kind: "continuous", label: "Scenario score — standard deviation", key: "scenario_sd", rescale: true },
-  scenario_range: { kind: "continuous", label: "Scenario score — range", key: "scenario_range", rescale: true },
+  scenario_sd: { kind: "continuous", label: "Score variation across presets (SD)", key: "scenario_sd", rescale: true },
+  scenario_range: { kind: "continuous", label: "Score spread across presets (range)", key: "scenario_range", rescale: true },
 };
+
+function mercatorSourceRows(displayHeight) {
+  const projection = L.CRS.EPSG3857.projection;
+  const north = projection.project(L.latLng(META.bounds.north, 0)).y;
+  const south = projection.project(L.latLng(META.bounds.south, 0)).y;
+  return Int32Array.from({ length: displayHeight }, (_, row) => {
+    const y = north + (south - north) * (row + 0.5) / displayHeight;
+    const lat = projection.unproject(L.point(0, y)).lat;
+    return Math.floor((META.bounds.north - lat) / META.pixelSizeDeg);
+  });
+}
 
 function renderLayerToDataURL(layerId) {
   const def = LAYER_DEFS[layerId];
@@ -259,25 +288,36 @@ function renderLayerToDataURL(layerId) {
     px[i * 4 + 2] = rgba[2];
     px[i * 4 + 3] = rgba[3];
   }
-  ctx.putImageData(imgData, 0, 0);
+  // Leaflet stretches the overlay in Web Mercator. Sample the geographic
+  // grid onto that display grid while retaining native values for queries.
+  // Two display rows per source row keep cell centers on the correct row.
+  const displayHeight = 2 * HEIGHT;
+  const rows = mercatorSourceRows(displayHeight);
+  canvas.height = displayHeight;
+  const projected = ctx.createImageData(WIDTH, displayHeight);
+  const stride = WIDTH * 4;
+  rows.forEach((sourceRow, row) => {
+    const start = sourceRow * stride;
+    projected.data.set(px.subarray(start, start + stride), row * stride);
+  });
+  ctx.putImageData(projected, 0, 0);
   return { url: canvas.toDataURL("image/png"), rescaleMax };
 }
 
 function showLayer(layerId) {
   activeLayerKey = layerId;
-  const def = LAYER_DEFS[layerId];
   if (layerId === "custom_priority" && !customArray) return;
 
   if (layerId === "custom_priority") {
     bandValues["custom_priority"] = customArray;
-    bandValid["custom_priority"] = bandValid["C1"];
+    bandValid["custom_priority"] = commonCriterionMask;
   }
 
   const result = renderLayerToDataURL(layerId);
   if (!result) return;
 
   if (currentOverlay) map.removeLayer(currentOverlay);
-  currentOverlay = L.imageOverlay(result.url, BOUNDS, { opacity: 1 }).addTo(map);
+  currentOverlay = L.imageOverlay(result.url, BOUNDS, { opacity: 1, className: "analysis-raster" }).addTo(map);
   updateLegend(layerId, result.rescaleMax);
 }
 
@@ -291,6 +331,10 @@ function updateLegend(layerId, rescaleMax) {
   const barEl = document.getElementById("legend-bar");
   const scaleEl = document.getElementById("legend-scale");
   titleEl.textContent = def.label;
+  document.getElementById("legend-result").hidden = layerId !== "robust_high";
+  const sourceEl = document.getElementById("legend-source");
+  sourceEl.hidden = layerId !== "c4";
+  sourceEl.textContent = "CHIRPS rainfall · ~5.6 km native resolution";
   scaleEl.classList.remove("categorical");
 
   if (def.kind === "continuous") {
@@ -337,6 +381,7 @@ function updateLegend(layerId, rescaleMax) {
 /* ---------------- Click / pixel query ---------------- */
 
 function latLngToPixel(lat, lng) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   const col = Math.floor((lng - META.bounds.west) / META.pixelSizeDeg);
   const row = Math.floor((META.bounds.north - lat) / META.pixelSizeDeg);
   if (row < 0 || row >= HEIGHT || col < 0 || col >= WIDTH) return null;
@@ -344,27 +389,39 @@ function latLngToPixel(lat, lng) {
 }
 
 function showInfoAt(lat, lng) {
+  inspectedLocation = { lat, lng };
   const idx = latLngToPixel(lat, lng);
   const panel = document.getElementById("infopanel");
   const body = document.getElementById("infopanel-body");
   panel.classList.remove("hidden");
 
-  if (idx === null || !bandValid["C1"][idx]) {
-    body.innerHTML = `<div class="info-empty">Outside the agricultural analysis mask (cropland fraction &lt; 50%), or outside Khanewal District.</div>`;
+  if (idx === null || ![...CRITERIA, ...SCENARIOS].some((key) => bandValid[key][idx])) {
+    body.textContent = idx === null
+      ? "Outside the raster extent."
+      : "No agricultural analysis data at this location.";
     return;
   }
 
+  const read = (key, format = fmt) => bandValid[key][idx]
+    ? format(bandValues[key][idx])
+    : "No data";
   const rows = [];
   for (const c of CRITERIA) {
-    rows.push([`${c} ${CRIT_LABEL[c]}`, fmt(bandValues[c][idx])]);
+    rows.push([`${c} ${CRIT_LABEL[c]}`, read(c)]);
   }
   for (const s of SCENARIOS) {
-    rows.push([`${SCEN_LABEL[s]} priority`, fmt(bandValues[s][idx])]);
+    rows.push([`${SCEN_LABEL[s]} priority`, read(s)]);
   }
   if (customArray) {
-    rows.push(["Custom priority", fmt(customArray[idx]), true]);
+    rows.push(["Custom priority", read("custom_priority"), true]);
   }
-  rows.push(["Robustness (0–4)", Math.round(bandValues["robustness_count"][idx])]);
+  rows.push(
+    ["Robustness (0–4)", read("robustness_count", Math.round)],
+    ["Robust high-priority", read("robust_high", (value) => value ? "Yes" : "No")],
+    ["Scenario score mean", read("scenario_mean")],
+    ["Scenario score SD", read("scenario_sd")],
+    ["Scenario score range", read("scenario_range")]
+  );
 
   body.innerHTML = rows
     .map(
@@ -378,7 +435,7 @@ function showInfoAt(lat, lng) {
 
 function readWeightsFromSliders() {
   const w = {};
-  for (const c of CRITERIA) w[c] = Number(document.getElementById(`w-${c}`).value) / 100;
+  for (const c of CRITERIA) w[c] = document.getElementById(`w-${c}`).valueAsNumber;
   return w;
 }
 
@@ -386,12 +443,12 @@ function weightSum(w) { return CRITERIA.reduce((s, c) => s + w[c], 0); }
 
 function updateWeightUI() {
   const w = readWeightsFromSliders();
-  for (const c of CRITERIA) document.getElementById(`w-${c}-val`).textContent = Math.round(w[c] * 100) + "%";
+  for (const c of CRITERIA) document.getElementById(`w-${c}-val`).textContent = w[c] + "%";
   const total = weightSum(w);
   const totalEl = document.getElementById("weight-total");
-  const pct = Math.round(total * 100);
-  totalEl.textContent = `Total: ${pct}%`;
-  const balanced = Math.abs(total - 1) < 0.005;
+  const balanced = total === 100;
+  const adjustment = total < 100 ? `add ${100 - total}%` : `remove ${total - 100}%`;
+  totalEl.textContent = balanced ? "Total: 100%" : `Total: ${total}% (${adjustment})`;
   totalEl.classList.toggle("balanced", balanced);
   totalEl.classList.toggle("unbalanced", !balanced);
   document.getElementById("apply-weights").disabled = !balanced;
@@ -399,23 +456,25 @@ function updateWeightUI() {
 
 function applyCustomWeights() {
   const w = readWeightsFromSliders();
-  if (Math.abs(weightSum(w) - 1) > 0.005) return;
-  customWeights = w;
+  if (weightSum(w) !== 100) return;
   const n = WIDTH * HEIGHT;
   const out = new Float32Array(n);
-  const validC1 = bandValid["C1"];
   for (let i = 0; i < n; i++) {
-    if (!validC1[i]) { out[i] = NaN; continue; }
-    out[i] =
+    if (!commonCriterionMask[i]) { out[i] = NaN; continue; }
+    out[i] = (
       w.C1 * bandValues.C1[i] +
       w.C2 * bandValues.C2[i] +
       w.C3 * bandValues.C3[i] +
-      w.C4 * bandValues.C4[i];
+      w.C4 * bandValues.C4[i]
+    ) / 100;
   }
   customArray = out;
 
   document.querySelectorAll('input[name="layer"]').forEach((r) => (r.checked = false));
   showLayer("custom_priority");
+  if (inspectedLocation) {
+    showInfoAt(inspectedLocation.lat, inspectedLocation.lng);
+  }
 }
 
 /* ---------------- Overlay content (Data / Methodology / About) ---------------- */
@@ -427,7 +486,7 @@ const OVERLAY_CONTENT = {
     <table>
       <tr><th>Criterion</th><th>Source</th><th>Period</th></tr>
       <tr><td>C1 — AETI Pressure</td><td>FAO WaPOR v3, Level-2 AETI</td><td>2024</td></tr>
-      <tr><td>C2 — WP Concern</td><td>FAO WaPOR v3, Level-2 NPP + AETI</td><td>2024</td></tr>
+      <tr><td>C2 — Water productivity concern</td><td>FAO WaPOR v3, Level-2 NPP + AETI</td><td>2024</td></tr>
       <tr><td>C3 — Vegetation Deficit</td><td>Sentinel-2 SR Harmonized (NDVI)</td><td>2024 vs. 2019–2023 baseline</td></tr>
       <tr><td>C4 — Rainfall Deficit</td><td>CHIRPS v3 Pentad</td><td>2024 vs. 1991–2020 climatology</td></tr>
     </table>
@@ -442,24 +501,24 @@ const OVERLAY_CONTENT = {
     <p>Pairwise Pearson correlation among the four criteria was evaluated (n = 3,092 sample cells). The highest relationship was C1↔C2 at r ≈ 0.334 — expected, since AETI feeds into the water-productivity calculation — but not high enough to justify dropping either criterion. All four were retained.</p>
     <h4>Scenario-based MCDA</h4>
     <p>Priority scores use weighted linear combination: <code>Priority = w1·C1 + w2·C2 + w3·C3 + w4·C4</code>. Four analytical preference scenarios were defined (Balanced, Water Pressure, Productivity, Resilience emphasis). Instead of a universal threshold, each scenario's own top 20% (80th-percentile cutoff) defines its high-priority set, so rankings are comparable despite differing score distributions.</p>
-    <div class="callout">Scenario weights represent analytical preference scenarios designed for sensitivity analysis, and are not stakeholder-derived weights.</div>
+    <div class="callout">The four presets illustrate how different weighting choices affect priority scores.</div>
     <h4>Robustness &amp; sensitivity</h4>
-    <p>For every cell, <strong>Robustness Count</strong> is the number of scenarios (0–4) that place it in their own top 20%. A cell is <strong>robust high-priority</strong> when this count is ≥ 3. <strong>Scenario mean / SD / range</strong> summarize how stable a cell's priority score is across the four scenarios — low values mean the ranking is stable regardless of decision-maker preference; high values mean the ranking depends more on which perspective is chosen. All of these are recomputed live in your browser from the four real scenario rasters plus their documented thresholds — not shipped as a separate precomputed layer.</p>
+    <p>For every cell, <strong>Robustness Count</strong> is the number of scenarios (0–4) where the cell meets the published high-priority cutoff. A cell is <strong>robust high-priority</strong> when this count is ≥ 3. <strong>Scenario mean / SD / range</strong> summarize how stable a cell's priority score is across the four scenarios. Larger SD and range indicate greater score variation across the four presets. All of these are recomputed live in your browser from the four real scenario rasters plus their documented thresholds — not shipped as a separate precomputed layer.</p>
     <h4>Custom weighting</h4>
     <p>Moving the sliders recombines the same four real criterion rasters (<code>w1·C1 + w2·C2 + w3·C3 + w4·C4</code>) with weights you choose, enforced to sum to 100%. No criterion values are altered — only how they're combined.</p>
   `,
   about: `
-    <h3>About AgriWater-SDSS</h3>
-    <p>A spatial decision support system for agricultural water-stress and resilience planning in Khanewal District, Punjab, Pakistan, built from Earth-observation-derived water consumption, water productivity, vegetation condition and climatic water deficit.</p>
+    <h3>About TerraWater Atlas</h3>
+    <p>Explore 2024 agricultural water priorities in Khanewal District, Punjab, Pakistan. The atlas brings together satellite-derived indicators of water consumption, water productivity, vegetation condition, and rainfall deficit.</p>
     <h4>Research question</h4>
     <p>How can these four indicators be integrated within an interactive spatial decision-support system to identify robust agricultural water-management priorities — and how sensitive are those priorities to alternative decision-maker preferences and criterion weights?</p>
     <h4>Headline results</h4>
     <ul>
-      <li>Analytical agricultural area: 3,380.56&nbsp;km²</li>
-      <li>Robust high-priority area (≥3 of 4 scenarios): 605.35&nbsp;km² (17.91%)</li>
+      <li>Common valid area in the web rasters: 3,400.82&nbsp;km²</li>
+      <li>Robust high-priority area (≥3 of 4 scenarios): 608.49&nbsp;km² (17.89% by area)</li>
       <li>Maximum pairwise criterion correlation: r ≈ 0.334 (C1↔C2)</li>
     </ul>
-    <p>All map layers in this application are decoded directly from the exported analysis rasters — nothing is illustrative or placeholder data.</p>
+    <p>These area estimates sum whole cells on the WGS84 ellipsoid. The app decodes criterion and scenario scores from the exported rasters and derives the robustness layers from those scores.</p>
   `,
 };
 
@@ -480,6 +539,8 @@ function initMap() {
     maxZoom: 19,
   }).addTo(map);
 
+  L.control.scale({ imperial: false, position: "bottomright" }).addTo(map);
+
   map.on("click", (e) => showInfoAt(e.latlng.lat, e.latlng.lng));
 }
 
@@ -491,12 +552,21 @@ function wireControls() {
   });
 
   for (const c of CRITERIA) {
-    document.getElementById(`w-${c}`).addEventListener("input", updateWeightUI);
+    const slider = document.getElementById(`w-${c}`);
+    slider.addEventListener("input", () => {
+      if (slider.valueAsNumber === 100) {
+        for (const other of CRITERIA) {
+          if (other !== c) document.getElementById(`w-${other}`).value = "0";
+        }
+      }
+      updateWeightUI();
+    });
   }
   document.getElementById("apply-weights").addEventListener("click", applyCustomWeights);
   updateWeightUI();
 
   document.getElementById("info-close").addEventListener("click", () => {
+    inspectedLocation = null;
     document.getElementById("infopanel").classList.add("hidden");
   });
 

@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AgriWater-SDSS — Khanewal District</title>
-<meta name="description" content="Interactive spatial decision support system for agricultural water-stress and resilience planning in Khanewal District, Punjab, Pakistan." />
+<title>TerraWater Atlas | Agricultural Water Priorities</title>
+<meta name="description" content="Explore agricultural water priorities across Khanewal District, Punjab, using four Earth observation indicators and interactive weighting scenarios." />
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,8 +20,8 @@
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"></span>
       <div class="brand-text">
-        <h1>AgriWater-SDSS</h1>
-        <p>Agricultural water-stress &amp; resilience planning</p>
+        <h1>TerraWater Atlas</h1>
+        <p>Agricultural water priorities</p>
       </div>
     </div>
     <div class="topbar-right">
@@ -41,7 +41,7 @@
           <p class="hint">Show one criterion at a time. 0 = low concern, 1 = high concern.</p>
           <div class="radio-list" id="criteria-list">
             <label class="radio-row"><input type="radio" name="layer" value="c1"><span class="row-label">C1 — AETI Pressure</span></label>
-            <label class="radio-row"><input type="radio" name="layer" value="c2"><span class="row-label">C2 — WP Concern</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="c2"><span class="row-label">C2 — Water productivity concern</span></label>
             <label class="radio-row"><input type="radio" name="layer" value="c3"><span class="row-label">C3 — Vegetation Deficit</span></label>
             <label class="radio-row"><input type="radio" name="layer" value="c4"><span class="row-label">C4 — Rainfall Deficit</span></label>
           </div>
@@ -49,7 +49,7 @@
 
         <section class="control-group">
           <h2>Analytical scenarios</h2>
-          <p class="hint">Pre-set weighting perspectives, not stakeholder-derived weights.</p>
+          <p class="hint">Compare four ways to prioritize agricultural water concerns.</p>
           <div class="radio-list" id="scenario-list">
             <label class="radio-row"><input type="radio" name="layer" value="priority_balanced"><span class="row-label">Balanced</span></label>
             <label class="radio-row"><input type="radio" name="layer" value="priority_waterpressure"><span class="row-label">Water Pressure</span></label>
@@ -61,37 +61,37 @@
 
         <section class="control-group">
           <h2>Custom weights</h2>
-          <p class="hint">Combine the four criteria on your own terms.</p>
+          <p class="hint">Set a combined total of 100%. Set one slider to 100% to use that criterion alone.</p>
 
           <div class="slider-row" data-crit="C1">
-            <div class="slider-label"><span>AETI Pressure</span><output id="w-C1-val">25%</output></div>
+            <div class="slider-label"><label for="w-C1">AETI Pressure</label><output id="w-C1-val" for="w-C1">25%</output></div>
             <input type="range" min="0" max="100" value="25" step="1" id="w-C1" class="slider">
           </div>
           <div class="slider-row" data-crit="C2">
-            <div class="slider-label"><span>WP Concern</span><output id="w-C2-val">25%</output></div>
+            <div class="slider-label"><label for="w-C2">Water productivity concern</label><output id="w-C2-val" for="w-C2">25%</output></div>
             <input type="range" min="0" max="100" value="25" step="1" id="w-C2" class="slider">
           </div>
           <div class="slider-row" data-crit="C3">
-            <div class="slider-label"><span>Vegetation Deficit</span><output id="w-C3-val">25%</output></div>
+            <div class="slider-label"><label for="w-C3">Vegetation Deficit</label><output id="w-C3-val" for="w-C3">25%</output></div>
             <input type="range" min="0" max="100" value="25" step="1" id="w-C3" class="slider">
           </div>
           <div class="slider-row" data-crit="C4">
-            <div class="slider-label"><span>Rainfall Deficit</span><output id="w-C4-val">25%</output></div>
+            <div class="slider-label"><label for="w-C4">Rainfall Deficit</label><output id="w-C4-val" for="w-C4">25%</output></div>
             <input type="range" min="0" max="100" value="25" step="1" id="w-C4" class="slider">
           </div>
 
-          <div class="weight-total" id="weight-total">Total: 100%</div>
-          <button id="apply-weights" class="btn-primary">Apply weights &amp; view</button>
+          <div class="weight-total" id="weight-total" role="status">Total: 100%</div>
+          <button id="apply-weights" class="btn-primary" aria-describedby="weight-total">Apply weights &amp; view</button>
         </section>
 
         <section class="control-group">
-          <h2>Robustness &amp; sensitivity</h2>
-          <p class="hint">Derived from all four scenario scores together.</p>
+          <h2>Agreement across preset scenarios</h2>
+          <p class="hint">These layers use the four presets. Custom weights update the custom priority map.</p>
           <div class="radio-list" id="robustness-list">
             <label class="radio-row"><input type="radio" name="layer" value="robustness_count"><span class="row-label">Robustness count (0–4)</span></label>
             <label class="radio-row"><input type="radio" name="layer" value="robust_high"><span class="row-label">Robust high-priority (≥3)</span></label>
-            <label class="radio-row"><input type="radio" name="layer" value="scenario_sd"><span class="row-label">Scenario score SD</span></label>
-            <label class="radio-row"><input type="radio" name="layer" value="scenario_range"><span class="row-label">Scenario score range</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="scenario_sd"><span class="row-label">Score variation (SD)</span></label>
+            <label class="radio-row"><input type="radio" name="layer" value="scenario_range"><span class="row-label">Score spread (range)</span></label>
           </div>
         </section>
 
@@ -112,6 +112,8 @@
         <div class="legend-title" id="legend-title">Select a layer</div>
         <div class="legend-bar" id="legend-bar"></div>
         <div class="legend-scale" id="legend-scale"></div>
+        <p id="legend-result" class="legend-result" hidden><strong>608.49 km² · 17.89%</strong><br>High priority in at least 3 of 4 presets. Percentage is by common valid area.</p>
+        <p id="legend-source" class="legend-source" hidden></p>
       </div>
 
       <div id="infopanel" class="floating-card hidden">

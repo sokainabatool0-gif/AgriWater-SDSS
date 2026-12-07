@@ -127,8 +127,15 @@ Rather than an arbitrary universal cutoff (e.g. priority > 0.6), each scenario's
 
 For every agricultural cell, **Robustness Count** = number of scenarios (0–4) whose top-20% set includes that cell. **Robust high-priority** := Robustness Count ≥ 3.
 
-- Common valid analytical area: 3,380.56 km²
-- Robust high-priority area: 605.35 km² (**17.91%**)
+| Measure | Published web rasters |
+|---|---:|
+| Common valid area | 3,400.82 km² |
+| Robust high-priority area | 608.49 km² |
+| Robust share by area | 17.89% |
+
+The web-raster calculation uses cells valid in all four scenario PNGs and counts a scenario vote when its decoded score meets or exceeds the corresponding published threshold. **59,629 of 332,828 common valid cells (17.916% by cell count)** meet the three-vote rule. The area calculation sums the full raster cell footprints on the WGS84 ellipsoid. It applies no boundary or cropland-fraction weighting beyond the encoded validity mask.
+
+Run `python analysis/summarize_robust_area.py` from the repository root with NumPy and Pillow installed to reproduce the web-raster results.
 
 ## Sensitivity analysis
 
@@ -144,4 +151,4 @@ Most agricultural locations show stable priority scores under reasonable reweigh
 
 ## What the app computes vs. what it decodes
 
-The app ships eight rasters as PNGs: C1–C4 and the four scenario priority layers (Balanced, Water Pressure, Productivity, Resilience). **Scenario mean, SD, range, and Robustness Count are recomputed in the browser** from those four scenario rasters plus the documented 80th-percentile thresholds above — this was verified bit-for-bit identical to the original exported Sensitivity raster during data preparation, so nothing is approximated for the sake of shipping less data; it just avoids shipping a ninth raster that is fully derivable from the other four.
+The app ships eight rasters as PNGs: C1–C4 and the four scenario priority layers (Balanced, Water Pressure, Productivity, Resilience). **Scenario mean, SD, range, and Robustness Count are recomputed in the browser** from those four scenario rasters plus the documented 80th-percentile thresholds above. The PNG scores are quantized, so cells close to a cutoff can classify differently from the original full-precision outputs. The published web-raster summary uses the same score decoding and cutoff comparison as the browser.
