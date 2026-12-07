@@ -86,3 +86,22 @@ with sync_playwright() as pw:
     map_bottom = page.locator("#map").bounding_box()["y"] + page.locator("#map").bounding_box()["height"]
     assert map_bottom <= page.locator("#sidebar").bounding_box()["y"]
     print("Brand, metric map scale, and mobile map layout verified")
+    apply = page.locator("#apply-weights")
+    page.locator("#w-C1").fill("99")
+    assert apply.is_disabled()
+    assert "remove 74%" in page.locator("#weight-total").inner_text()
+    page.locator("#w-C1").fill("100")
+    assert apply.is_enabled()
+    assert [page.locator(f"#w-C{i}").input_value() for i in range(1, 5)] == ["100", "0", "0", "0"]
+    apply.click()
+    assert "Custom weights" in page.locator("#legend-title").inner_text()
+    assert page.locator("#legend-source").is_hidden()
+    assert page.evaluate("""() => {
+      const i = commonCriterionMask.indexOf(1);
+      return customArray[i] === bandValues.C1[i];
+    }""")
+    for i, weight in enumerate(["45", "25", "15", "15"], start=1):
+        page.locator(f"#w-C{i}").fill(weight)
+    assert apply.is_enabled()
+    apply.click()
+    print("Single-criterion and mixed 100% weights verified")

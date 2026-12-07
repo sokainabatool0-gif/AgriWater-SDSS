@@ -333,11 +333,8 @@ function updateLegend(layerId, rescaleMax) {
   titleEl.textContent = def.label;
   document.getElementById("legend-result").hidden = layerId !== "robust_high";
   const sourceEl = document.getElementById("legend-source");
-  const includesRainfall = layerId === "c4" || !["c1", "c2", "c3"].includes(layerId);
-  sourceEl.hidden = !includesRainfall;
-  sourceEl.textContent = layerId === "custom_priority"
-    ? "When included, CHIRPS rainfall has ~5.6 km native resolution."
-    : "CHIRPS rainfall has ~5.6 km native resolution.";
+  sourceEl.hidden = layerId !== "c4";
+  sourceEl.textContent = "CHIRPS rainfall · ~5.6 km native resolution";
   scaleEl.classList.remove("categorical");
 
   if (def.kind === "continuous") {
@@ -438,7 +435,7 @@ function showInfoAt(lat, lng) {
 
 function readWeightsFromSliders() {
   const w = {};
-  for (const c of CRITERIA) w[c] = Number(document.getElementById(`w-${c}`).value) / 100;
+  for (const c of CRITERIA) w[c] = document.getElementById(`w-${c}`).valueAsNumber;
   return w;
 }
 
@@ -446,12 +443,12 @@ function weightSum(w) { return CRITERIA.reduce((s, c) => s + w[c], 0); }
 
 function updateWeightUI() {
   const w = readWeightsFromSliders();
-  for (const c of CRITERIA) document.getElementById(`w-${c}-val`).textContent = Math.round(w[c] * 100) + "%";
+  for (const c of CRITERIA) document.getElementById(`w-${c}-val`).textContent = w[c] + "%";
   const total = weightSum(w);
   const totalEl = document.getElementById("weight-total");
-  const pct = Math.round(total * 100);
-  totalEl.textContent = `Total: ${pct}%`;
-  const balanced = Math.abs(total - 1) < 0.005;
+  const balanced = total === 100;
+  const adjustment = total < 100 ? `add ${100 - total}%` : `remove ${total - 100}%`;
+  totalEl.textContent = balanced ? "Total: 100%" : `Total: ${total}% (${adjustment})`;
   totalEl.classList.toggle("balanced", balanced);
   totalEl.classList.toggle("unbalanced", !balanced);
   document.getElementById("apply-weights").disabled = !balanced;
@@ -459,16 +456,17 @@ function updateWeightUI() {
 
 function applyCustomWeights() {
   const w = readWeightsFromSliders();
-  if (Math.abs(weightSum(w) - 1) > 0.005) return;
+  if (weightSum(w) !== 100) return;
   const n = WIDTH * HEIGHT;
   const out = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     if (!commonCriterionMask[i]) { out[i] = NaN; continue; }
-    out[i] =
+    out[i] = (
       w.C1 * bandValues.C1[i] +
       w.C2 * bandValues.C2[i] +
       w.C3 * bandValues.C3[i] +
-      w.C4 * bandValues.C4[i];
+      w.C4 * bandValues.C4[i]
+    ) / 100;
   }
   customArray = out;
 
@@ -503,7 +501,7 @@ const OVERLAY_CONTENT = {
     <p>Pairwise Pearson correlation among the four criteria was evaluated (n = 3,092 sample cells). The highest relationship was C1↔C2 at r ≈ 0.334 — expected, since AETI feeds into the water-productivity calculation — but not high enough to justify dropping either criterion. All four were retained.</p>
     <h4>Scenario-based MCDA</h4>
     <p>Priority scores use weighted linear combination: <code>Priority = w1·C1 + w2·C2 + w3·C3 + w4·C4</code>. Four analytical preference scenarios were defined (Balanced, Water Pressure, Productivity, Resilience emphasis). Instead of a universal threshold, each scenario's own top 20% (80th-percentile cutoff) defines its high-priority set, so rankings are comparable despite differing score distributions.</p>
-    <div class="callout">Scenario weights represent analytical preference scenarios designed for sensitivity analysis, and are not stakeholder-derived weights.</div>
+    <div class="callout">The four presets illustrate how different weighting choices affect priority scores.</div>
     <h4>Robustness &amp; sensitivity</h4>
     <p>For every cell, <strong>Robustness Count</strong> is the number of scenarios (0–4) where the cell meets the published high-priority cutoff. A cell is <strong>robust high-priority</strong> when this count is ≥ 3. <strong>Scenario mean / SD / range</strong> summarize how stable a cell's priority score is across the four scenarios. Larger SD and range indicate greater score variation across the four presets. All of these are recomputed live in your browser from the four real scenario rasters plus their documented thresholds — not shipped as a separate precomputed layer.</p>
     <h4>Custom weighting</h4>
@@ -554,7 +552,15 @@ function wireControls() {
   });
 
   for (const c of CRITERIA) {
-    document.getElementById(`w-${c}`).addEventListener("input", updateWeightUI);
+    const slider = document.getElementById(`w-${c}`);
+    slider.addEventListener("input", () => {
+      if (slider.valueAsNumber === 100) {
+        for (const other of CRITERIA) {
+          if (other !== c) document.getElementById(`w-${other}`).value = "0";
+        }
+      }
+      updateWeightUI();
+    });
   }
   document.getElementById("apply-weights").addEventListener("click", applyCustomWeights);
   updateWeightUI();
