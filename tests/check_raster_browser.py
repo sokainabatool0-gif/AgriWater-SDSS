@@ -67,6 +67,12 @@ with sync_playwright() as pw:
       return { commonCount, registeredRows: HEIGHT, displayedRows: overlay.height,
         partialReadout: body.textContent.includes('Custom priorityNo data') };
     }"""))
+    assert page.get_by_role("slider", name="AETI Pressure").count() == 1
+    page.locator('input[value="c4"]').check()
+    assert page.locator("#legend-source").is_visible()
+    assert "~5.6 km" in page.locator("#legend-source").inner_text()
+    page.locator('input[value="c1"]').check()
+    assert page.locator("#legend-source").is_hidden()
     for control in page.locator('input[name=layer]').all():
         control.check()
     print("All built-in layer selectors exercised")

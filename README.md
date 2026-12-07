@@ -4,6 +4,8 @@ AgriWater-SDSS is an interactive Web GIS for agricultural water-management plann
 
 [Methodology](docs/methodology.md) · [Data sources](docs/data_sources.md) · [Run locally](#running-locally)
 
+![AgriWater-SDSS dashboard showing the 2024 Balanced priority scenario for Khanewal District](docs/screenshots/dashboard.jpg)
+
 ## Research question
 
 > How can Earth-observation-derived water consumption, water productivity, vegetation condition and climatic water deficit be integrated within an interactive spatial decision-support system to identify robust agricultural water-management priorities in Khanewal District, Pakistan?

@@ -1,1 +1,3 @@
-Add screenshots of the deployed app here (e.g. `app.png`, `scenarios.png`, `robustness.png`) and reference them from the top-level README once the app is live.
+# Dashboard screenshot
+
+[Balanced priority scenario](dashboard.jpg) for Khanewal District, 2024. The screenshot shows the analytical raster and legend.

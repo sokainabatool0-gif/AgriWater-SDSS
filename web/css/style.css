@@ -244,6 +244,7 @@ body {
   font-size: 10.5px;
   color: var(--muted);
 }
+.legend-source { margin: 8px 0 0; font-size: 11px; color: var(--muted); }
 .legend-scale.categorical { flex-wrap: wrap; gap: 4px 8px; justify-content: flex-start; }
 .legend-swatch { display: inline-flex; align-items: center; gap: 5px; }
 .legend-swatch i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }

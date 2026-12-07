@@ -331,6 +331,12 @@ function updateLegend(layerId, rescaleMax) {
   const barEl = document.getElementById("legend-bar");
   const scaleEl = document.getElementById("legend-scale");
   titleEl.textContent = def.label;
+  const sourceEl = document.getElementById("legend-source");
+  const includesRainfall = layerId === "c4" || !["c1", "c2", "c3"].includes(layerId);
+  sourceEl.hidden = !includesRainfall;
+  sourceEl.textContent = layerId === "custom_priority"
+    ? "When included, CHIRPS rainfall has ~5.6 km native resolution."
+    : "CHIRPS rainfall has ~5.6 km native resolution.";
   scaleEl.classList.remove("categorical");
 
   if (def.kind === "continuous") {
