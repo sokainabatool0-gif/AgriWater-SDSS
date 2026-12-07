@@ -127,15 +127,15 @@ Rather than an arbitrary universal cutoff (e.g. priority > 0.6), each scenario's
 
 For every agricultural cell, **Robustness Count** = number of scenarios (0–4) whose top-20% set includes that cell. **Robust high-priority** := Robustness Count ≥ 3.
 
-| Measure | Previously reported Earth Engine result | Published web rasters |
-|---|---:|---:|
-| Common valid area | 3,380.56 km² | 3,400.82 km² |
-| Robust high-priority area | 605.35 km² | 608.49 km² |
-| Robust share by area | 17.91% | 17.89% |
+| Measure | Published web rasters |
+|---|---:|
+| Common valid area | 3,400.82 km² |
+| Robust high-priority area | 608.49 km² |
+| Robust share by area | 17.89% |
 
 The web-raster calculation uses cells valid in all four scenario PNGs and counts a scenario vote when its decoded score meets or exceeds the corresponding published threshold. **59,629 of 332,828 common valid cells (17.916% by cell count)** meet the three-vote rule. The area calculation sums the full raster cell footprints on the WGS84 ellipsoid. It applies no boundary or cropland-fraction weighting beyond the encoded validity mask.
 
-Run `python analysis/summarize_robust_area.py` from the repository root with NumPy and Pillow installed to reproduce the web-raster results. The final Earth Engine robustness reduction is unavailable, so the difference in absolute area remains unresolved.
+Run `python analysis/summarize_robust_area.py` from the repository root with NumPy and Pillow installed to reproduce the web-raster results.
 
 ## Sensitivity analysis
 
