@@ -1,12 +1,12 @@
-# Khanewal Water Atlas
+# TerraWater Atlas
 
-**An interactive atlas of agricultural water priorities in Khanewal District, Punjab, Pakistan.**
+**Mapping agricultural water priorities with Earth observation and interactive scenario analysis.**
 
-Explore how water consumption, water productivity, vegetation condition, and rainfall deficit shape the 2024 priority map. Compare four weighting scenarios or adjust the weights to see where priorities change.
+For the Khanewal District, Punjab, Pakistan case study, explore how water consumption, water productivity, vegetation condition, and rainfall deficit shape the 2024 priority map. Compare four weighting scenarios or adjust the weights to see where priorities change.
 
 [Methodology](docs/methodology.md) · [Data sources](docs/data_sources.md) · [Run locally](#running-locally)
 
-![Khanewal Water Atlas dashboard showing the 2024 Balanced priority scenario for Khanewal District](docs/screenshots/dashboard.jpg)
+![TerraWater Atlas dashboard showing the 2024 Balanced priority scenario for Khanewal District](docs/screenshots/dashboard.jpg)
 
 ## Research question
 

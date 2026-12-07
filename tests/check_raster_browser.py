@@ -76,7 +76,7 @@ with sync_playwright() as pw:
     for control in page.locator('input[name=layer]').all():
         control.check()
     print("All built-in layer selectors exercised")
-    assert page.title().startswith("Khanewal Water Atlas")
+    assert page.title().startswith("TerraWater Atlas")
     assert page.locator(".leaflet-control-scale").is_visible()
     page.set_viewport_size({"width": 390, "height": 844})
     map_bottom = page.locator("#map").bounding_box()["y"] + page.locator("#map").bounding_box()["height"]

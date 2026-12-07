@@ -1,4 +1,4 @@
-/* Khanewal Water Atlas — client-side raster engine
+/* TerraWater Atlas — client-side raster engine
  * All criterion and scenario values are decoded directly from the exported
  * GeoTIFF-derived PNG rasters in /data. Nothing displayed here is simulated —
  * Scenario_Mean / SD / Range / Robustness_Count are recomputed in-browser from
@@ -509,7 +509,7 @@ const OVERLAY_CONTENT = {
     <p>Moving the sliders recombines the same four real criterion rasters (<code>w1·C1 + w2·C2 + w3·C3 + w4·C4</code>) with weights you choose, enforced to sum to 100%. No criterion values are altered — only how they're combined.</p>
   `,
   about: `
-    <h3>About Khanewal Water Atlas</h3>
+    <h3>About TerraWater Atlas</h3>
     <p>Explore 2024 agricultural water priorities in Khanewal District, Punjab, Pakistan. The atlas brings together satellite-derived indicators of water consumption, water productivity, vegetation condition, and rainfall deficit.</p>
     <h4>Research question</h4>
     <p>How can these four indicators be integrated within an interactive spatial decision-support system to identify robust agricultural water-management priorities — and how sensitive are those priorities to alternative decision-maker preferences and criterion weights?</p>
