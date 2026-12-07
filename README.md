@@ -57,8 +57,10 @@ Pairwise correlation among the four criteria was checked before combining them (
 
 Rather than asserting one correct set of weights, four **analytical preference scenarios** were defined (Balanced, Water-Pressure emphasis, Productivity emphasis, Resilience emphasis) — deliberately *not* stakeholder-derived weights, but a way to test how much the answer moves under reasonable alternative perspectives.
 
-- **Analytical agricultural area:** 3,380.56 km²
-- **Robust high-priority area** (top-20% priority in ≥ 3 of 4 scenarios): **605.35 km² (17.91%)**
+- **Common valid area in the web rasters:** 3,400.82 km².
+- **Robust high-priority area:** 608.49 km² (**17.89% by area**). These cells meet the published high-priority cutoff in at least three of four scenarios.
+
+These estimates sum full raster cells on the WGS84 ellipsoid. See the [methodology and reproduction command](docs/methodology.md#robustness-analysis).
 
 Most locations are fairly stable across scenarios (mean scenario standard deviation ≈ 0.043); a smaller subset is materially more sensitive to which perspective is chosen — the app's sensitivity layers show exactly where.
 
@@ -71,9 +73,9 @@ An interactive Web-GIS built on the actual exported analysis rasters — no plac
 - Build **custom weights** with sliders and see the real weighted combination recomputed live, client-side
 - View robustness count (0–4) and the robust high-priority mask
 - View scenario score standard deviation / range as a sensitivity layer
-- Click anywhere in the agricultural mask to read every layer's real value at that location
+- Inspect criterion and scenario values at a selected location, with missing values identified per layer
 
-See [docs/methodology.md](docs/methodology.md) for exactly how each displayed layer is computed, including which layers are decoded directly from the exported GeoTIFFs and which (scenario mean/SD/range/robustness) are recomputed in the browser from the four real scenario rasters — mathematically identical to the original outputs, verified during data preparation.
+See [docs/methodology.md](docs/methodology.md) for exactly how each displayed layer is computed, including which layers are decoded directly from the exported GeoTIFFs and which (scenario mean/SD/range/robustness) are recomputed in the browser from the four real scenario rasters. The shipped scores are quantized, so classifications close to a cutoff can differ from the full-precision exports.
 
 ## Architecture
 

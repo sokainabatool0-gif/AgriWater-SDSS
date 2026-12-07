@@ -350,6 +350,7 @@ body {
 /* ---- Leaflet tweaks ---- */
 .leaflet-container { font-family: var(--sans); background: #DCE6E0; }
 .leaflet-control-attribution { font-size: 10px; }
+.analysis-raster { image-rendering: pixelated; }
 
 @media (max-width: 820px) {
   #sidebar { width: 100%; position: absolute; z-index: 900; height: 60%; bottom: 0; top: auto; border-top: 1px solid var(--border); border-right: none; }

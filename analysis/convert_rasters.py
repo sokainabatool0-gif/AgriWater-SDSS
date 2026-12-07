@@ -1,4 +1,4 @@
-"""Convert the six Khanewal GeoTIFF exports into compact, web-ready PNG
+"""Convert the five Khanewal input GeoTIFFs into compact, web-ready PNG
 rasters + metadata.json for the AgriWater-SDSS web app.
 
 Each output band is encoded as a 16-bit-precision RGBA PNG:
@@ -16,7 +16,7 @@ percentile thresholds (see docs/methodology.md), so they're recomputed
 client-side instead of shipped as a ninth raster.
 
 Usage:
-    pip install rasterio numpy pillow   # or see lzw_decoder.py fallback
+    pip install rasterio numpy pillow
     python convert_rasters.py --input data/ --output web/data/
 """
 import argparse
@@ -26,14 +26,7 @@ import os
 import numpy as np
 from PIL import Image
 
-try:
-    import rasterio
-
-    HAVE_RASTERIO = True
-except ImportError:
-    HAVE_RASTERIO = False
-    from lzw_decoder import lzw_decode
-    import tifffile
+import rasterio
 
 
 THRESHOLDS = {
@@ -50,69 +43,35 @@ SCENARIO_WEIGHTS = {
 }
 
 
-def read_band_rasterio(path, band_index=1):
+def read_band_rasterio(path, band_index=1, expected_grid=None):
     with rasterio.open(path) as src:
-        arr = src.read(band_index).astype(np.float32)
-        nodata = src.nodata
-        if nodata is not None:
-            arr = np.where(arr == nodata, np.nan, arr)
         transform = src.transform
-        h, w = arr.shape
-        west, north = transform * (0, 0)
-        east, south = transform * (w, h)
-        pixel_size = transform.a
-    return arr, {"width": w, "height": h, "west": west, "north": north,
-                 "east": east, "south": south, "pixel_size": pixel_size}
+        if src.crs != rasterio.crs.CRS.from_epsg(4326):
+            raise ValueError(f"{path}: expected EPSG:4326, got {src.crs}")
+        if (
+            transform.b != 0 or transform.d != 0
+            or transform.a <= 0 or transform.e != -transform.a
+            or not np.isfinite(tuple(transform)).all()
+        ):
+            raise ValueError(f"{path}: expected a north-up grid with square degree cells")
 
+        grid = (src.width, src.height, src.crs, transform)
+        if expected_grid is not None and grid != expected_grid:
+            raise ValueError(f"{path}: grid does not match the C1 reference raster")
 
-def read_band_fallback(path, band_index=0):
-    """Pure-Python fallback for tiled, LZW-compressed float32 GeoTIFFs,
-    used when rasterio/GDAL isn't available."""
-    tf = tifffile.TiffFile(path)
-    p = tf.pages[0]
-    W, H = p.tags["ImageWidth"].value, p.tags["ImageLength"].value
-    spp = p.tags["SamplesPerPixel"].value
-    with open(path, "rb") as fh:
-        data = fh.read()
-
-    if "TileOffsets" in p.tags:
-        offsets = p.tags["TileOffsets"].value
-        counts = p.tags["TileByteCounts"].value
-        tw, tl = p.tags["TileWidth"].value, p.tags["TileLength"].value
-        arr = np.full((H, W, spp), np.nan, dtype=np.float32)
-        idx = 0
-        tiles_across = (W + tw - 1) // tw
-        tiles_down = (H + tl - 1) // tl
-        for ty in range(tiles_down):
-            for tx in range(tiles_across):
-                off, cnt = offsets[idx], counts[idx]
-                dec = lzw_decode(data[off:off + cnt])
-                tile = np.frombuffer(dec, dtype=np.float32).reshape(tl, tw, spp)
-                y0, x0 = ty * tl, tx * tw
-                y1, x1 = min(y0 + tl, H), min(x0 + tw, W)
-                arr[y0:y1, x0:x1, :] = tile[: y1 - y0, : x1 - x0, :]
-                idx += 1
-    else:
-        raise NotImplementedError("Fallback reader only handles tiled TIFFs")
-
-    band = arr[..., band_index]
-    scale = p.tags["ModelPixelScaleTag"].value
-    tiepoint = p.tags["ModelTiepointTag"].value
-    origin_lon, origin_lat = tiepoint[3], tiepoint[4]
-    pixel_size = scale[0]
-    geo = {
-        "width": W, "height": H,
-        "west": origin_lon, "north": origin_lat,
-        "east": origin_lon + W * pixel_size,
-        "south": origin_lat - H * pixel_size,
-        "pixel_size": pixel_size,
-    }
-    return band, geo
+        band = src.read(band_index, masked=True, out_dtype="float32")
+        values = band.filled(np.nan)
+        # An explicit GDAL mask can take precedence over scalar nodata metadata.
+        nodata = src.nodatavals[band_index - 1]
+        if nodata is not None:
+            values[values == nodata] = np.nan
+        values[~np.isfinite(values)] = np.nan
+    return values, grid
 
 
 def to_png_rgba16(arr, path):
-    mask = ~np.isnan(arr)
-    v = np.clip(np.nan_to_num(arr, nan=0.0), 0, 1)
+    mask = np.isfinite(arr)
+    v = np.clip(np.where(mask, arr, 0.0), 0, 1)
     q = np.round(v * 65535).astype(np.uint32)
     R = (q >> 8).astype(np.uint8)
     G = (q & 0xFF).astype(np.uint8)
@@ -127,21 +86,15 @@ def main():
     ap.add_argument("--output", default="web/data")
     args = ap.parse_args()
 
-    read_single = (lambda p: read_band_rasterio(p)) if HAVE_RASTERIO else (lambda p: read_band_fallback(p, 0))
-    read_multi = (lambda p, i: read_band_rasterio(p, i + 1)) if HAVE_RASTERIO else (lambda p, i: read_band_fallback(p, i))
-
-    os.makedirs(args.output, exist_ok=True)
-
-    c1, geo = read_single(os.path.join(args.input, "Khanewal_C1_AETI_Pressure_L2_2024.tif"))
-    c2, _ = read_single(os.path.join(args.input, "Khanewal_C2_Water_Productivity_Concern_L2_2024.tif"))
-    c3, _ = read_single(os.path.join(args.input, "Khanewal_C3_Vegetation_Condition_Deficit_2024.tif"))
-    c4, _ = read_single(os.path.join(args.input, "Khanewal_C4_Seasonal_Rainfall_Deficit_2024.tif"))
+    c1, grid = read_band_rasterio(os.path.join(args.input, "Khanewal_C1_AETI_Pressure_L2_2024.tif"))
+    c2, _ = read_band_rasterio(os.path.join(args.input, "Khanewal_C2_Water_Productivity_Concern_L2_2024.tif"), expected_grid=grid)
+    c3, _ = read_band_rasterio(os.path.join(args.input, "Khanewal_C3_Vegetation_Condition_Deficit_2024.tif"), expected_grid=grid)
+    c4, _ = read_band_rasterio(os.path.join(args.input, "Khanewal_C4_Seasonal_Rainfall_Deficit_2024.tif"), expected_grid=grid)
 
     scenario_path = os.path.join(args.input, "Khanewal_MCDA_Priority_Scenarios_2024.tif")
     scen = {}
-    for i, name in enumerate(["Balanced", "WaterPressure", "Productivity", "Resilience"]):
-        band, _ = read_multi(scenario_path, i)
-        scen[name] = band
+    for band_index, name in enumerate(SCENARIO_WEIGHTS, start=1):
+        scen[name], _ = read_band_rasterio(scenario_path, band_index, expected_grid=grid)
 
     bands = {
         "c1": c1, "c2": c2, "c3": c3, "c4": c4,
@@ -153,21 +106,29 @@ def main():
 
     stats = {}
     for name, arr in bands.items():
-        out_path = os.path.join(args.output, f"{name}.png")
-        to_png_rgba16(arr, out_path)
-        valid = arr[~np.isnan(arr)]
+        valid = arr[np.isfinite(arr)]
+        if valid.size == 0:
+            raise ValueError(f"{name}: raster has no valid cells")
         stats[name] = {
             "min": float(valid.min()), "max": float(valid.max()), "mean": float(valid.mean()),
             "p5": float(np.percentile(valid, 5)), "p50": float(np.percentile(valid, 50)),
             "p95": float(np.percentile(valid, 95)),
         }
+    os.makedirs(args.output, exist_ok=True)
+    for name, arr in bands.items():
+        out_path = os.path.join(args.output, f"{name}.png")
+        to_png_rgba16(arr, out_path)
+        stats[name]["png_bytes"] = os.path.getsize(out_path)
         print(f"wrote {out_path}  ({os.path.getsize(out_path)/1e6:.2f} MB)")
 
+    width, height, _, transform = grid
+    west, north = transform * (0, 0)
+    east, south = transform * (width, height)
     meta = {
-        "width": geo["width"], "height": geo["height"],
-        "bounds": {"south": geo["south"], "west": geo["west"], "north": geo["north"], "east": geo["east"]},
-        "pixelSizeDeg": geo["pixel_size"],
-        "originLon": geo["west"], "originLat": geo["north"],
+        "width": width, "height": height,
+        "bounds": {"south": south, "west": west, "north": north, "east": east},
+        "pixelSizeDeg": transform.a,
+        "originLon": west, "originLat": north,
         "stats": stats,
         "thresholds": THRESHOLDS,
         "scenarioWeights": SCENARIO_WEIGHTS,
